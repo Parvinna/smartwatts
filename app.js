@@ -47,7 +47,8 @@ const numero = n =>
     }).format(n);
 const cores = ['#527448', '#94b86d', '#d4e5b4', '#c2ab72', '#789b9b'];
 import { Banco } from './sw-supabase.js';
-const banco = new Banco(window.SMARTWATTS_CONFIG || {});
+import { BancoDemo } from './sw-demo.js';
+let banco = new Banco(window.SMARTWATTS_CONFIG || {});
 let dados = {
   tariff: 0.89,
   locations: [],
@@ -152,13 +153,30 @@ async function entrar() {
     elemento('#auth-submit').disabled = false;
   }
 }
+async function abrirDemonstracao() {
+  banco = new BancoDemo();
+  dados = { tariff: 0.89, locations: [], readings: [] };
+  await carregar();
+  if (!dados.locations.length && !dados.readings.length) {
+    await criarExemplo();
+    await carregar();
+  }
+  const url = new URL(location.href);
+  url.searchParams.set('demo', '1');
+  history.replaceState(null, '', url);
+  // Mostra os 30 dias de exemplo, inclusive quando hoje é o primeiro dia do mês.
+  elemento('#month-filter').value = '';
+  await abrirConta();
+}
 async function abrirConta() {
   mostrarUsuario();
   await carregar();
-  elemento('#app-footer-note').textContent = 'Dados sincronizados no Supabase';
+  elemento('#app-footer-note').textContent = banco.demo ? 'Dados fictícios · salvos somente neste navegador' : 'Dados sincronizados no Supabase';
+  elemento('.demo-badge').textContent = banco.demo ? 'Demonstração · dados fictícios' : 'Dados no Supabase';
+  elemento('#demo-notice').hidden = !banco.demo;
   mostrarLogin(false);
   abrirPagina(location.hash.slice(1) || 'overview');
-  avisar('Dados sincronizados com o Supabase.');
+  avisar(banco.demo ? 'Demonstração pronta. Você pode testar os cadastros e gráficos.' : 'Dados sincronizados com o Supabase.');
 }
 async function iniciar() {
   elemento('#month-filter').value = dataHoje().slice(0, 7);
@@ -168,6 +186,10 @@ async function iniciar() {
   elemento('#auth-form').hidden = !banco.configurado;
   mostrarLogin(true);
   carregarIcones();
+  if (new URLSearchParams(location.search).get('demo') === '1') {
+    await abrirDemonstracao();
+    return;
+  }
   if (!banco.configurado) {
     avisoLogin('Preencha config.js com a URL e a chave pública do projeto Supabase.', 'error');
     return;
@@ -376,7 +398,7 @@ async function salvarFormulario(form, task) {
     await task();
     elemento('#modal').close();
     await carregar();
-    avisar('Alterações salvas no Supabase.');
+    avisar(banco.demo ? 'Alterações salvas na demonstração local.' : 'Alterações salvas no Supabase.');
   } catch (err) {
     if (old) old.textContent = err.message || String(err);
     mostrarErro(err);
@@ -471,7 +493,7 @@ function confirmar(title, copy, action) {
       await action();
       elemento('#modal').close();
       await carregar();
-      avisar('Registro removido do Supabase.');
+      avisar(banco.demo ? 'Registro removido da demonstração local.' : 'Registro removido do Supabase.');
     } catch (err) {
       elemento('#modal-error').textContent = err.message;
       mostrarErro(err);
@@ -553,7 +575,7 @@ function formularioTarifa() {
   elemento('#create-demo-data').onclick = () =>
     confirmar(
       'Criar dados demonstrativos?',
-      'Serão criados 3 locais e 90 leituras fictícias nesta conta do Supabase.',
+      banco.demo ? 'Serão criados 3 locais e 90 leituras fictícias neste navegador.' : 'Serão criados 3 locais e 90 leituras fictícias nesta conta do Supabase.',
       criarExemplo
     );
 }
@@ -609,7 +631,7 @@ elemento('#settings').onclick = formularioTarifa;
 elemento('#help').onclick = () =>
   abrirModal(
     'Sobre o SmartWatts',
-    '<p class="modal-copy">Este protótipo permite acompanhar consumo e custos por local. Os registros são armazenados em um banco PostgreSQL no Supabase, vinculados à sua conta. Não há integração com medidores físicos; você insere as leituras manualmente. kWh representa energia consumida.</p>'
+    (banco.demo ? '<p class="modal-copy">Modo demonstração: dados fictícios salvos somente neste navegador, sem conexão com o banco. Você pode cadastrar locais e leituras, filtrar gráficos e exportar CSV.</p>' : '<p class="modal-copy">Este protótipo permite acompanhar consumo e custos por local. Os registros são armazenados em um banco PostgreSQL no Supabase, vinculados à sua conta. Não há integração com medidores físicos; você insere as leituras manualmente. kWh representa energia consumida.</p>')
   );
 elemento('#tip-button').onclick = () =>
   abrirModal(
@@ -647,6 +669,12 @@ elemento('#export').onclick = () => {
 elemento('#mobile-settings').onclick = () => elemento('#settings').click();
 elemento('#logout').onclick = async () => {
   try {
+    if (banco.demo) {
+      const url = new URL(location.href);
+      url.searchParams.delete('demo');
+      location.href = url.toString();
+      return;
+    }
     await banco.sair();
     dados = {
       tariff: 0.89,
@@ -679,4 +707,9 @@ elemento('#auth-switch').onclick = () => {
 window.addEventListener('hashchange', () => {
   if (!document.body.classList.contains('auth-required')) abrirPagina(location.hash.slice(1));
 });
+elemento('#demo-enter').onclick = () => {
+  const url = new URL(location.href);
+  url.searchParams.set('demo', '1');
+  location.href = url.toString();
+};
 iniciar();

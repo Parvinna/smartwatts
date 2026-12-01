@@ -52,3 +52,7 @@ Nunca coloque chaves secretas ou senhas no código.
 `verify_smartwatts.sql` confere a estrutura do banco.
 `reset_smartwatts.sql` apaga as tabelas e os dados do SmartWatts; use somente
 se quiser começar novamente e depois execute `database.sql`.
+
+## Modo demonstração
+
+Abra https://parvinna.github.io/smartwatts/?demo=1 para apresentar sem login ou conexão com o Supabase. São 3 locais e 90 leituras fictícias, com cadastros, edição, exclusão, tarifa, filtros e exportação CSV. Os dados ficam somente neste navegador. O botão Sair volta ao login real, sem alterar contas ou dados do Supabase.
