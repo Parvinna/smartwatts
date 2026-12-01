@@ -136,6 +136,12 @@ async function entrar() {
   try {
     const email = elemento('#auth-email').value.trim();
     const password = elemento('#auth-password').value;
+    if (email.toLowerCase() === 'demo@smartwatts.test' && elemento('#auth-mode').value === 'login') {
+      const url = new URL(location.href);
+      url.searchParams.set('demo', '1');
+      location.href = url.toString();
+      return;
+    }
     if (!email || !password) throw Error('Informe e-mail e senha.');
     if (elemento('#auth-mode').value === 'signup') {
       const result = await banco.cadastrar(email, password);
